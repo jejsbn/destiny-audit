@@ -1,0 +1,453 @@
+.app {
+  min-height: 100vh;
+  background: #ffffff;
+  color: #1a1a1a;
+  padding: 80px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.header {
+  width: 100%;
+  max-width: 600px;
+  margin-bottom: 80px;
+  text-align: center;
+}
+
+.brand {
+  margin-bottom: 16px;
+}
+
+.brandTitle {
+  margin: 0 0 12px 0;
+  font-size: 42px;
+  font-weight: 400;
+  letter-spacing: 0.2em;
+  color: #1a1a1a;
+  font-family: 'STSong', 'SimSun', 'Songti SC', serif;
+}
+
+.brandEn {
+  font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-weight: 300;
+  letter-spacing: 0.3em;
+  color: #d4af37;
+  margin-left: 8px;
+}
+
+.brandSlogan {
+  margin: 0 0 24px 0;
+  font-size: 15px;
+  color: #6b7280; /* text-gray-500 */
+  font-weight: 300;
+  letter-spacing: 0.05em;
+  line-height: 1.6;
+}
+
+.main {
+  width: 100%;
+  max-width: 600px;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 38px; /* 增加 20%：32px * 1.2 = 38.4px ≈ 38px */
+}
+
+.formRow {
+  width: 100%;
+}
+
+.formRowInline {
+  display: grid;
+  gap: 24px;
+}
+
+.formRow2 {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.formRow3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.formRow3 .field {
+  position: relative;
+}
+
+.formRow3 .field:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  right: -12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1px;
+  height: 60%;
+  background: #e5e5e5;
+  pointer-events: none;
+}
+
+.field {
+  display: block;
+  width: 100%;
+}
+
+/* 输入框基础样式已移至 index.css 的 @layer components .input-underlined */
+
+.textarea {
+  resize: none;
+  overflow: hidden;
+  min-height: 60px;
+  line-height: 1.6;
+}
+
+.fieldLabel {
+  font-size: 13px;
+  color: #6b7280; /* text-gray-500 */
+  font-weight: 300;
+  letter-spacing: 0.02em;
+  margin-bottom: 8px;
+}
+
+/* 确保所有行宽度一致 */
+
+select.input {
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23999999' d='M6 9L1 4h10z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0 center;
+  padding-right: 24px;
+  font-size: 15px;
+  font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  color: #111827;
+}
+
+select.input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23cccccc' d='M6 9L1 4h10z'/%3E%3C/svg%3E");
+}
+
+select.input option {
+  font-size: 15px;
+  font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  color: #111827;
+  padding: 8px;
+}
+
+.engines {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px 32px;
+  margin-top: 0;
+  padding-top: 0;
+}
+
+.engineTag {
+  font-size: 11px;
+  color: #6b7280; /* text-gray-500 */
+  font-weight: 300;
+  letter-spacing: 0.02em;
+  line-height: 1.6;
+  transition: opacity 0.3s ease;
+}
+
+.engineTag.flashing {
+  animation: flash 0.4s ease;
+}
+
+@keyframes flash {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.submitBtn {
+  width: 100%;
+  border: 1px solid #e5e5e5;
+  background: #ffffff;
+  color: #1a1a1a;
+  padding: 16px 24px;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  margin-top: 8px;
+}
+
+.submitBtn.submitBtnActive {
+  background: #1a1a1a;
+  color: #ffffff;
+  border-color: #1a1a1a;
+}
+
+.submitBtn.submitBtnActive:hover:not(:disabled) {
+  background: #b45309;
+  border-color: #b45309;
+  color: #ffffff;
+}
+
+.submitBtn.submitBtnReady {
+  box-shadow: 0 4px 6px -1px rgba(217, 119, 6, 0.1), 0 2px 4px -1px rgba(217, 119, 6, 0.06);
+}
+
+.submitBtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.resultSection {
+  margin-top: 80px;
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+
+.resultSection.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.calculationFingerprint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 20px;
+  margin-bottom: 30px;
+  background: #fafafa;
+  border: 1px solid #e5e5e5;
+  border-radius: 4px;
+  font-size: 11px;
+  color: #6b7280;
+  font-weight: 300;
+  letter-spacing: 0.05em;
+}
+
+.fingerprintIcon {
+  font-size: 12px;
+  color: #d4af37;
+}
+
+.fingerprintText {
+  color: #6b7280;
+  font-weight: 300;
+}
+
+.baziGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 24px;
+  margin-bottom: 60px;
+  padding-bottom: 40px;
+  border-bottom: 1px solid #e5e5e5;
+}
+
+.baziPillar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.pillarLabel {
+  font-size: 11px;
+  color: #999999;
+  font-weight: 300;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.pillarGanZhi {
+  font-size: 32px;
+  font-weight: 700;
+  color: #1a1a1a;
+  font-family: 'STSong', 'SimSun', 'Songti SC', serif;
+  letter-spacing: 0.05em;
+  line-height: 1.2;
+}
+
+.pillarWuXing {
+  font-size: 12px;
+  color: #999999;
+  font-weight: 300;
+  letter-spacing: 0.05em;
+}
+
+.aiContainer {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 12px;
+  padding: 40px 24px;
+  background: #fafafa;
+  border: 1px solid #e5e5e5;
+  min-height: 120px;
+}
+
+.aiAnalysis {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  position: relative;
+}
+
+.aiAnalysisContent {
+  flex: 1;
+  position: relative;
+  font-size: 15px;
+  color: #1a1a1a;
+  font-weight: 300;
+  letter-spacing: 0.03em;
+  line-height: 2.2;
+  word-spacing: 0.15em;
+  max-width: 100%;
+}
+
+.aiAnalysisContent > div {
+  max-width: 100%;
+}
+
+.aiAnalysisContent p {
+  margin: 0 0 28px 0;
+  max-width: 100%;
+  word-wrap: break-word;
+  word-break: break-word;
+  hyphens: auto;
+}
+
+.aiAnalysisContent p:last-child {
+  margin-bottom: 0;
+}
+
+.aiAnalysisContent strong {
+  font-weight: 500;
+  color: #111827;
+  letter-spacing: 0.04em;
+}
+
+.aiAnalysisContent em {
+  font-style: italic;
+  color: #4b5563;
+  font-weight: 300;
+}
+
+.aiAnalysisContent br {
+  display: block;
+  margin: 12px 0;
+  content: '';
+}
+
+.aiAnalysisContent .aiCursor {
+  display: inline-block;
+  width: 2px;
+  height: 1.2em;
+  background: #d4af37;
+  animation: blink 1s infinite;
+  margin-left: 3px;
+  vertical-align: baseline;
+}
+
+.aiDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #d4af37;
+  animation: pulse 1.5s ease-in-out infinite;
+  flex-shrink: 0;
+  margin-top: 6px;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.5;
+    transform: scale(0.8);
+  }
+}
+
+.aiText {
+  margin: 0;
+  font-size: 13px;
+  color: #666666;
+  font-weight: 300;
+  letter-spacing: 0.02em;
+}
+
+.aiCursor {
+  display: inline-block;
+  width: 2px;
+  height: 1.2em;
+  background: #d4af37;
+  animation: blink 1s infinite;
+  margin-left: 2px;
+  vertical-align: baseline;
+}
+
+@keyframes blink {
+  0%,
+  50% {
+    opacity: 1;
+  }
+  51%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .app {
+    padding: 60px 20px;
+  }
+
+  .header {
+    margin-bottom: 60px;
+  }
+
+  .brandTitle {
+    font-size: 32px;
+  }
+
+  .formRowInline {
+    grid-template-columns: 1fr !important;
+    gap: 32px;
+  }
+
+  .formRow2,
+  .formRow3 {
+    grid-template-columns: 1fr !important;
+  }
+
+  .input select,
+  select.input {
+    background-position: right 8px center;
+  }
+
+  .baziGrid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 32px;
+  }
+
+  .engines {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    margin-top: 0;
+    padding-top: 0;
+  }
+}

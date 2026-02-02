@@ -11,28 +11,37 @@ export async function postChatJson(messages) {
     throw new Error('API Key 未配置，请在 .env 文件中设置 VITE_DEEPSEEK_API_KEY')
   }
 
-  const response = await fetch(`${API_URL}/v1/chat/completions`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${API_KEY}`,
-    },
-    body: JSON.stringify({
-      model: 'deepseek-chat',
-      messages,
-      stream: false,
-      temperature: 0.7,
-    }),
-  })
+  try {
+    const response = await fetch(`${API_URL}/v1/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${API_KEY}`,
+      },
+      body: JSON.stringify({
+        model: 'deepseek-chat',
+        messages,
+        stream: false,
+        temperature: 0.7,
+      }),
+    })
 
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}))
-    const error = new Error(errorData.error?.message || `HTTP ${response.status}: ${response.statusText}`)
-    error.status = response.status
-    throw error
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}))
+      const error = new Error(errorData.error?.message || `HTTP ${response.status}: ${response.statusText}`)
+      error.status = response.status
+      throw error
+    }
+
+    return await response.json()
+  } catch (err) {
+    if (err.status !== undefined) throw err
+    const netErr = err instanceof TypeError && err.message?.includes('fetch')
+      ? new Error('网络连接失败，请检查网络设置')
+      : new Error(err.message || '请求失败')
+    netErr.status = netErr.message.includes('网络') ? 0 : undefined
+    throw netErr
   }
-
-  return await response.json()
 }
 
 /**

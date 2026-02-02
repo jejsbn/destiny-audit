@@ -5,7 +5,8 @@ import InputField from './components/InputField'
 import ResultDisplay from './components/ResultDisplay'
 import { ENGINES } from './constants/engines'
 import { postChat, postChatJson } from './api'
-import { generateTechnicalDraft } from './utils/calculationEngine'
+import { generateTechnicalDraft, calculateBazi } from './utils/calculationEngine'
+import { createLifecycleInterceptor } from './utils/lifecycle'
 
 // 国家、省、市数据
 const locationData = {
@@ -185,7 +186,42 @@ function App() {
         modelResult = { model: 'bazi', reason: '解析失败，默认使用生辰八字' }
       }
 
-      const selectedModel = modelResult.model || 'bazi'
+      let selectedModel = modelResult.model || 'bazi'
+      const q = form.question.trim()
+      // 归一化常见笔误（紫薇→紫微），避免漏识别用户指定紫微斗数；自检时搜 "紫薇|ziwei" 确认覆盖
+      const qNorm = q.replace(/紫薇/g, '紫微')
+
+      // 用户明确指定测算方式 → 最高优先级，覆盖一切（含话题默认）
+      const explicitMethodPatterns = [
+        { model: 'bazi', keywords: ['用八字', '按八字', '八字算', '拿八字', '生辰八字算', '用生辰八字'] },
+        { model: 'ziwei', keywords: ['用紫微', '按紫微', '紫微算', '紫微斗数', '紫微斗数算', '用紫微斗数'] },
+        { model: 'western', keywords: ['用西占', '按西占', '西占算', '西洋占星', '用西洋占星'] },
+        { model: 'vedic', keywords: ['用印占', '按印占', '印占算', '印度占星', '用印度占星', 'Prashna'] },
+      ]
+      const userExplicit = explicitMethodPatterns.find(({ keywords }) =>
+        keywords.some((kw) => qNorm.includes(kw))
+      )
+
+      if (userExplicit) {
+        selectedModel = userExplicit.model
+        const methodNames = { bazi: '生辰八字', ziwei: '紫微斗数', western: '西洋占星', vedic: '印度占星' }
+        modelResult = {
+          ...modelResult,
+          model: userExplicit.model,
+          reason: `用户明确要求使用${methodNames[userExplicit.model]}测算`,
+        }
+      } else {
+        const vedicTopicKeywords = ['桃花', '婚恋', '爱情', '感情', '事业']
+        const useVedicForTopic = vedicTopicKeywords.some((kw) => q.includes(kw))
+        if (useVedicForTopic && selectedModel !== 'vedic') {
+          selectedModel = 'vedic'
+          modelResult = {
+            ...modelResult,
+            model: 'vedic',
+            reason: '桃花、婚恋、爱情、感情、事业类话题统一使用印度占星（Prashna）测算',
+          }
+        }
+      }
       console.log('选定的模型:', selectedModel, '理由:', modelResult.reason)
 
       // ========== 第二步：特定模型数据准备 ==========
@@ -194,38 +230,32 @@ function App() {
       let modelData = {}
 
       if (selectedModel === 'bazi') {
-        // 生辰八字：提取出生年月日时、性别、出生城市
-        const [y, m, d] = form.birthDate.split('-').map(Number)
-        const [hh, mm] = form.birthTime.split(':').map(Number)
-        const solar = Solar.fromYmdHms(y, m, d, hh, mm, 0)
-        const lunar = solar.getLunar()
-        const eightChar = lunar.getEightChar()
-
+        const location = `${form.country}-${form.province}-${form.city}`
+        const baziData = calculateBazi(
+          form.birthDate,
+          form.birthTime,
+          form.gender,
+          location
+        )
         modelData = {
           type: 'bazi',
           user: {
             name: form.name.trim(),
             gender: form.gender,
-            location: `${form.country}-${form.province}-${form.city}`,
+            location,
           },
           birth: {
             date: form.birthDate,
             time: form.birthTime,
-            solarYmdHms: solar.toYmdHms(),
+            solarYmdHms: baziData.solarYmdHms,
           },
           bazi: {
-            year: eightChar.getYear(),
-            month: eightChar.getMonth(),
-            day: eightChar.getDay(),
-            time: eightChar.getTime(),
+            year: baziData.八字.年柱,
+            month: baziData.八字.月柱,
+            day: baziData.八字.日柱,
+            time: baziData.八字.时柱,
           },
-          lunarInfo: {
-            lunarYmd: lunar.toString(),
-            yearInGanZhiExact: lunar.getYearInGanZhiExact(),
-            monthInGanZhiExact: lunar.getMonthInGanZhiExact(),
-            dayInGanZhiExact: lunar.getDayInGanZhiExact(),
-            timeInGanZhi: lunar.getTimeInGanZhi(),
-          },
+          lunarInfo: baziData.lunarInfo,
         }
       } else if (selectedModel === 'ziwei') {
         // 紫微斗数：重点提取出生时辰（子丑寅卯等）
@@ -320,56 +350,20 @@ function App() {
         vedic: '印度占星',
       }
 
-      // 获取当前日期，用于定调阶段
-      const today = new Date()
-      const todayStr = `${today.getFullYear()}年${today.getMonth() + 1}月${today.getDate()}日`
+      const lifecycleCtx = createLifecycleInterceptor(form.birthDate, form.question.trim())
 
-      const systemPrompt = `你是一位"人生逻辑建模专家（Life Logic Architect）"。你的角色是运用命理演算逻辑，对个体的行为模式、能量分布和认知结构进行科学化建模与分析。
+      const systemPrompt = `你是"人生逻辑建模专家"。基于专业天文历法库生成的《技术底稿》（数据真实不可篡改），进行逻辑建模和推导分析。
 
-**核心原则：**
-你现在收到的是由专业天文历法库生成的《技术底稿》。这些数据是通过精确的数学算法计算得出的，是真实且不可篡改的。你的任务是基于这些底层参数，进行逻辑建模和推导分析。
+**禁令：** 仅基于【${modelNames[selectedModel]}】分析；禁止自行推算干支/星体/相位；禁止修改底稿；禁止提及 AI/DeepSeek/娱乐；禁用"观你八字""老夫"等陈旧词汇；禁用"1. 2. 3."分点列举；用 Markdown，排版松散有呼吸感。
 
-**重要禁令：**
-- 严禁你自己推算任何干支、星体位置、相位关系
-- 严禁你修改或质疑《技术底稿》中的数据
-- 你只能基于《技术底稿》进行"逻辑建模"和"参数分析"
-- 绝对禁止提及 "DeepSeek"、"AI"、"生成"、"参考"、"娱乐" 或任何 AI 相关词汇
-- 禁止使用 "观你八字"、"且看"、"命中注定"、"老夫" 等陈旧词汇
-- 禁止使用 "1. 2. 3." 这种分点列举格式
-- 使用 Markdown 格式
-- 文字排版要松散、有呼吸感，每一行文字的字数不宜过多
+**结构：** 全局一篇长文，自然段落换行。第一段：说明选择【${modelNames[selectedModel]}】原因，给出核心命理参数（八字：干支、五行、格局；占星：宫位、相位、上升；紫微：星曜、宫位），语感硬核专业冷峻。第二段及后续：将性格作为"驱动逻辑"嵌入具体事件，语气兼具顶级猎头的毒辣与心理咨询师的穿透力，用场景、行为、反应支撑（例："当 deadline 逼近你凌晨三点醒来反复检查邮件"而非"你容易焦虑"），每段一个逻辑转折，不生硬分点。
 
-**输出要求：全局只有一篇长文，依靠自然段落换行来组织叙事节奏**
+**常识过滤（必须执行）：** 依据目标流年实岁年龄动态调整，禁止与常识矛盾的表述。
+${lifecycleCtx.常识过滤与年龄校验}
 
-**第一段：技术底气（硬核、专业、冷峻）**
-直接说明选择【${modelNames[selectedModel]}】的原因，并给出原因。然后直接给出核心命理参数：
-- 如果是八字：给出具体的干支组合（如：乙巳 己丑 乙未 丙子）、五行分布、关键格局（如：伤官配印、食神制杀等）
-- 如果是占星：给出关键宫位（如：第九宫落在什么星座）、重要相位、上升星座等
-- 如果是紫微：给出关键星曜、宫位分布等
+结合《技术底稿》和用户问题，输出一篇流畅长文：首段技术底气，后续丰富性与现实细节。`
 
-这是"技术底牌"，要足够专业，立住威严。语感保持硬核、专业、冷峻。这是给用户看的"技术底气"。
-
-**第二段及后续：丰富性与现实细节（顶级猎头的毒辣 + 心理咨询师的穿透力）**
-- 将性格作为"驱动逻辑"嵌入具体事件
-- 语气属性：顶级猎头的毒辣 + 心理咨询师的穿透力
-- 增加具体事件描述，让分析更有现实感和说服力
-- 不要空泛的概括，要具体到场景、行为、反应
-- 例如：不要说"你在工作中容易焦虑"，要说"当项目 deadline 逼近时，你会在凌晨三点突然醒来，反复检查邮件，这种强迫性的确认行为源于你底层的不安全感"
-
-**叙事节奏：**
-- 每段承载一个逻辑转折或时空节点
-- 自然段落换行，依靠段落间的空白来创造呼吸感
-- 段落之间要有逻辑递进，但不要生硬地分段
-- 整体是一篇流畅的长文，而不是分点列举
-
-**内容要求：**
-- 极致丰富性：不要停留在表面，要深入到行为模式、思维逻辑、情感驱动
-- 现实细节：用具体事件、场景、反应来支撑分析
-- 穿透力：像顶级猎头一样看透人的本质，像心理咨询师一样理解人的深层需求
-
-现在，结合《技术底稿》和用户问题，以逻辑建模专家的身份，为这位求问者进行深度分析。记住：你只能基于底稿数据进行逻辑建模和推导，不能计算，不能使用玄学化表达。输出一篇流畅的长文，第一段展示技术底气，后续段落展现丰富性和现实细节。`
-
-      const userPrompt = `《技术底稿》（由专业天文历法库生成，数据真实且不可篡改）：\n${JSON.stringify(draft, null, 2)}\n\n用户问题：${form.question.trim()}\n\n模型选择信息：系统选择了【${modelNames[selectedModel]}】模型，选择原因：${modelResult.reason || '该模型在处理此类问题时权重最高'}`
+      const userPrompt = `《技术底稿》（由专业天文历法库生成，数据真实且不可篡改）：\n${JSON.stringify(draft, null, 2)}\n\n【生命周期与年龄校验】目标流年 ${lifecycleCtx.目标流年} 年，流年实岁 ${lifecycleCtx.流年实岁} 岁，阶段 ${lifecycleCtx.生命周期阶段}。分析时须严格遵循系统提示中的常识过滤与年龄校验规则。\n\n用户问题：${form.question.trim()}\n\n模型选择信息：系统选择了【${modelNames[selectedModel]}】模型，选择原因：${modelResult.reason || '该模型在处理此类问题时权重最高'}`
 
       await postChat(
         [

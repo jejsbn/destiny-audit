@@ -7,9 +7,13 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "verify:vedic": "node scripts/verify-vedic.js",
+    "verify:qiyun": "node scripts/verify-qiyun.js",
+    "verify:bazi-timeship": "node scripts/verify-bazi-timeship.js"
   },
   "dependencies": {
+    "astronomy-engine": "^2.1.19",
     "axios": "^1.13.2",
     "lunar-javascript": "^1.7.7",
     "react": "^19.2.0",

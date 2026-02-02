@@ -1,36 +1,72 @@
 import { Solar } from 'lunar-javascript'
+import { calculateVedicChart } from './vedicAstrology'
+import { computeQiyunDayun } from './qiyun'
+import { getCityLongitudeForBazi, applyLongitudeCorrectionOnly, liunianFromGregorianYear } from './metaphysics'
 
 /**
  * 计算引擎：生成结构化的《技术底稿》
  * 所有命理计算都通过专业库完成，禁止 AI 自行推算
+ * 八字时柱：有经度时优先真太阳时（经度时差）校准，再排盘。
+ * 流年：公历年份强绑定，见 metaphysics.js
  */
 
 /**
- * 计算生辰八字的完整信息（包括大运和流年）
+ * 计算生辰八字的完整信息（包括大运、流年、起运）；大运与起运按节气校准。
+ * 若有 location 且可解析经度，先做真太阳时（仅经度）校正，再用校正后时刻排盘与时柱判定。
+ * @param {string} birthDate - "YYYY-MM-DD"
+ * @param {string} birthTime - "HH:mm"
+ * @param {string} gender - "男"|"女"
+ * @param {string|{country,province,city}} [location] - 出生地，用于经度校正
  */
-export function calculateBazi(birthDate, birthTime, gender) {
-  const [y, m, d] = birthDate.split('-').map(Number)
-  const [hh, mm] = birthTime.split(':').map(Number)
-  const solar = Solar.fromYmdHms(y, m, d, hh, mm, 0)
+export function calculateBazi(birthDate, birthTime, gender, location) {
+  let y, m, d, hh, mm
+  try {
+    ;[y, m, d] = birthDate.split('-').map(Number)
+    ;[hh, mm] = birthTime.split(':').map(Number)
+    if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d) || !Number.isFinite(hh) || !Number.isFinite(mm)) {
+      throw new Error('出生日期或时间格式无效')
+    }
+  } catch (e) {
+    throw e instanceof Error ? e : new Error('出生日期或时间格式无效')
+  }
+
+  let useDate = birthDate
+  let useTime = birthTime
+  let cy = y
+  let cm = m
+  let cd = d
+  let ch = hh
+  let cmin = mm
+
+  let lon = null
+  try {
+    lon = location ? getCityLongitudeForBazi(location) : null
+  } catch (_) {
+    lon = null
+  }
+  if (lon != null && Number.isFinite(lon)) {
+    try {
+      const corrected = applyLongitudeCorrectionOnly(y, m, d, hh, mm, lon)
+      cy = corrected.year
+      cm = corrected.month
+      cd = corrected.day
+      ch = corrected.hour
+      cmin = corrected.minute
+      useDate = `${String(cy).padStart(4, '0')}-${String(cm).padStart(2, '0')}-${String(cd).padStart(2, '0')}`
+      useTime = `${String(ch).padStart(2, '0')}:${String(cmin).padStart(2, '0')}`
+    } catch (_) {
+      /* 经度校正失败时沿用原始时间 */
+    }
+  }
+
+  const solar = Solar.fromYmdHms(cy, cm, cd, ch, cmin, 0)
   const lunar = solar.getLunar()
   const eightChar = lunar.getEightChar()
 
-  // 获取当前日期用于计算流年
-  const today = Solar.fromDate(new Date())
-  const todayLunar = today.getLunar()
-  const todayEightChar = todayLunar.getEightChar()
+  const currentYear = new Date().getFullYear()
+  const liunian = liunianFromGregorianYear(currentYear)
 
-  // 计算大运（简化版：基于年柱和性别）
-  // 注意：完整的大运计算需要考虑节气，这里做简化处理
-  const yearGan = eightChar.getYearGan()
-  const yearZhi = eightChar.getYearZhi()
-  
-  // 大运计算逻辑（简化版）
-  // 实际应该根据节气精确计算，这里提供基础框架
-  const dayun = calculateDayun(yearGan, yearZhi, gender)
-
-  // 流年：当前年份的干支
-  const liunian = todayEightChar.getYear()
+  const { 起运年龄, 顺逆, 大运: dayun } = computeQiyunDayun(useDate, useTime, gender)
 
   return {
     八字: {
@@ -47,6 +83,8 @@ export function calculateBazi(birthDate, birthTime, gender) {
     },
     大运: dayun,
     流年: liunian,
+    起运年龄,
+    大运顺逆: 顺逆,
     农历: lunar.toString(),
     精确干支: {
       年: lunar.getYearInGanZhiExact(),
@@ -54,42 +92,15 @@ export function calculateBazi(birthDate, birthTime, gender) {
       日: lunar.getDayInGanZhiExact(),
       时: lunar.getTimeInGanZhi(),
     },
+    lunarInfo: {
+      lunarYmd: lunar.toString(),
+      yearInGanZhiExact: lunar.getYearInGanZhiExact(),
+      monthInGanZhiExact: lunar.getMonthInGanZhiExact(),
+      dayInGanZhiExact: lunar.getDayInGanZhiExact(),
+      timeInGanZhi: lunar.getTimeInGanZhi(),
+    },
+    solarYmdHms: solar.toYmdHms(),
   }
-}
-
-/**
- * 计算大运（简化版）
- * 完整的大运计算需要根据节气精确计算，这里提供基础框架
- */
-function calculateDayun(yearGan, yearZhi, gender) {
-  // 大运计算逻辑（简化版）
-  // 实际应该根据出生日期的前后节气来计算
-  // 这里返回一个基础的大运数组示例
-  // 注意：这是简化版本，完整实现需要精确的节气计算
-  
-  const ganList = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸']
-  const zhiList = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥']
-  
-  // 找到年干和年支的索引
-  const ganIndex = ganList.indexOf(yearGan)
-  const zhiIndex = zhiList.indexOf(yearZhi)
-  
-  // 大运方向：阳男阴女顺行，阴男阳女逆行
-  // 简化处理：这里假设顺行
-  const direction = 1
-  
-  // 生成未来几个大运（简化版）
-  const dayunList = []
-  for (let i = 1; i <= 8; i++) {
-    const newGanIndex = (ganIndex + direction * i + 10) % 10
-    const newZhiIndex = (zhiIndex + direction * i + 12) % 12
-    dayunList.push({
-      大运: `${ganList[newGanIndex]}${zhiList[newZhiIndex]}`,
-      五行: getWuXingFromGanZhi(`${ganList[newGanIndex]}${zhiList[newZhiIndex]}`),
-    })
-  }
-  
-  return dayunList
 }
 
 /**
@@ -151,19 +162,11 @@ export function calculateWesternAstrology(birthDate, birthTime, location) {
 }
 
 /**
- * 计算印度占星的基础信息
+ * 计算印度占星（Vedic/Prashna）基础信息
+ * 使用 vedicAstrology 模块：Lahiri 岁差、整宫制、经度时差校准
  */
 export function calculateVedicAstrology(birthDate, birthTime, location) {
-  // 印度占星与西洋占星类似，但使用不同的宫位系统
-  // 这里先使用与西洋占星相同的基础计算
-  const western = calculateWesternAstrology(birthDate, birthTime, location)
-  
-  return {
-    ...western,
-    系统: '印度占星（Sidereal）',
-    // 印度占星使用恒星黄道，与西洋占星（回归黄道）不同
-    // 这里简化处理，实际应该使用恒星黄道计算
-  }
+  return calculateVedicChart(birthDate, birthTime, location)
 }
 
 /**
@@ -294,7 +297,10 @@ function getDayOfYear(year, month, day) {
 }
 
 /**
- * 生成结构化的《技术底稿》
+ * 生成结构化的《技术底稿》，供 LLM 解析使用。
+ * @param {'bazi'|'western'|'vedic'|'ziwei'} modelType - 命理模型类型
+ * @param {Object} modelData - 含 birth、user 等字段的模型输入数据
+ * @returns {Object} 技术底稿对象（含 模型类型、计算时间、八字/占星 等字段）
  */
 export function generateTechnicalDraft(modelType, modelData) {
   let draft = {
@@ -307,12 +313,15 @@ export function generateTechnicalDraft(modelType, modelData) {
     const baziData = calculateBazi(
       modelData.birth.date,
       modelData.birth.time,
-      modelData.user.gender
+      modelData.user.gender,
+      modelData.user.location
     )
     draft.八字 = baziData.八字
     draft.五行 = baziData.五行
     draft.大运 = baziData.大运
     draft.流年 = baziData.流年
+    draft.起运年龄 = baziData.起运年龄
+    draft.大运顺逆 = baziData.大运顺逆
     draft.农历 = baziData.农历
   } else if (modelType === 'western') {
     const astroData = calculateWesternAstrology(
@@ -335,6 +344,12 @@ export function generateTechnicalDraft(modelType, modelData) {
     draft.月亮星座 = astroData.月亮星座
     draft.宫位 = astroData.宫位
     draft.系统 = astroData.系统
+    draft.宫位制 = astroData.宫位制
+    draft.太阳所在宫 = astroData.太阳所在宫
+    draft.月亮所在宫 = astroData.月亮所在宫
+    draft.Lahiri_Ayanamsa_度 = astroData.Lahiri_Ayanamsa_度
+    draft.经度校正 = astroData.经度校正
+    draft.经纬度 = astroData.经纬度
   } else if (modelType === 'ziwei') {
     // 紫微斗数需要更复杂的计算，这里先提供基础框架
     draft.时辰 = modelData.birth.timeZhi
